@@ -1,0 +1,24 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "Express and MongoDB backend for TAPME NFC profiles",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "check": "node --check server.js && node --check src/config/db.js && node --check src/models/profile.js && node --check src/controllers/profileController.js && node --check src/routes/profileRoutes.js && node --check src/middleware/errorHandler.js && node --check src/middleware/adminAuth.js && node --check src/seed.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.6"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
