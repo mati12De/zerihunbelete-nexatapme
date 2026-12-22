@@ -11,6 +11,12 @@ const { notFound, errorHandler } = require("./src/middleware/errorHandler");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Hide that this is an Express server.
+app.disable("x-powered-by");
+
+// Behind a host like Render, trust the first proxy so req.ip is the real visitor.
+app.set("trust proxy", 1);
+
 const requestCounts = new Map();
 
 app.use((req, res, next) => {
@@ -27,13 +33,20 @@ app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:3000" }));
 // Read JSON bodies, but refuse huge ones.
 app.use(express.json({ limit: "100kb" }));
 
+// Rate limit: 300 requests per IP every 15 minutes.
 app.use("/api", (req, res, next) => {
+  // Public card reads come from our own website, so never limit them.
+  const isPublicRead =
+    req.method === "GET" && /^\/profiles\/[^/]+(\/vcard)?$/.test(req.path);
+  if (isPublicRead) return next();
+
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
   const limit = 300;
   const key = req.ip;
   const entry = requestCounts.get(key);
 
+  // Clean old entries so the Map can't grow forever.
   if (requestCounts.size > 10000) {
     for (const [ip, value] of requestCounts) {
       if (now - value.startedAt >= windowMs) {
