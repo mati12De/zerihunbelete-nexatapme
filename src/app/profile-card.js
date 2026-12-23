@@ -1,42 +1,6 @@
-"use client";
-
 import Image from "next/image";
-import { useState } from "react";
-import zerihunPhoto from "../../public/zerihun.jpg";
 
-const profile = {
-  name: "Zerihun Belete",
-  role: "Branch Manager",
-  organization: "Abay Bank",
-  branch: "Yeka Abado Branch",
-  location: "Yeka Abado, Addis Ababa",
-  email: "beletezerihun08@gmail.com",
-  phone: "0911494025",
-  website: "https://www.abaybanksc.com",
-  socials: [
-    { type: "telegram", label: "Telegram", url: "https://t.me/Justmezer" },
-    {
-      type: "x",
-      label: "X",
-      url: "https://x.com/BeleteZerihunB1",
-    },
-    {
-      type: "facebook",
-      label: "Facebook",
-      url: "https://www.facebook.com/share/1LFJqz9Ycq/",
-    },
-    {
-      type: "whatsapp",
-      label: "WhatsApp",
-      url: "https://wa.me/251911494025?s=t",
-    },
-    {
-      type: "instagram",
-      label: "Instagram",
-      url: "https://www.instagram.com/z.beyene?lqvp=ZXoyY3k1YzlsYnMy",
-    },
-  ],
-};
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 function Icon({ name }) {
   const paths = {
@@ -93,6 +57,25 @@ function Icon({ name }) {
       </>
     ),
     x: <path d="M4 4l16 16M20 4 4 20" />,
+    // The three below are new, so every social type the database allows has an icon.
+    linkedin: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <path d="M8 11v5M8 8v.01M12 16v-5M12 13c0-1.2.9-2 2-2s2 .8 2 2v3" />
+      </>
+    ),
+    tiktok: (
+      <>
+        <path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5" />
+        <path d="M14 4c.3 2.3 1.9 3.8 4.2 4" />
+      </>
+    ),
+    youtube: (
+      <>
+        <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+        <path d="m10 9.5 5 2.5-5 2.5Z" />
+      </>
+    ),
   };
 
   return (
@@ -110,43 +93,33 @@ function Icon({ name }) {
   );
 }
 
-function downloadContact() {
-  const vcard = [
-    "BEGIN:VCARD",
-    "VERSION:3.0",
-    `FN:${profile.name}`,
-    `TITLE:${profile.role}`,
-    `ORG:${profile.organization};${profile.branch}`,
-    `TEL;TYPE=CELL:${profile.phone}`,
-    `EMAIL;TYPE=INTERNET:${profile.email}`,
-    `URL:${profile.website}`,
-    // One URL line per social profile, so they are saved with the contact.
-    ...profile.socials.map((s) => `URL;TYPE=${s.label}:${s.url}`),
-    "END:VCARD",
-  ].join("\r\n");
+// `profile` now comes from the database (through the API) instead of
+// being typed into this file, so one component serves every client.
+export default function ProfileCard({ profile }) {
+  // The contact file is built by the server, so social links are always up to date.
+  const vcardUrl = `${API_URL}/api/profiles/${profile.slug}/vcard`;
 
-  const blob = new Blob([vcard], { type: "text/vcard;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "zerihun-belete.vcf";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+  const initials = profile.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
 
-export default function ProfileCard() {
-  const [saved, setSaved] = useState(false);
-
-  function handleSave() {
-    downloadContact();
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2200);
-  }
+  // "/zerihun.jpg" lives in the public folder; a full https link is a remote photo.
+  const hasLocalPhoto = profile.photo?.startsWith("/");
 
   return (
-    <section className="profile-card" aria-labelledby="profile-name">
+    <section
+      className="profile-card"
+      aria-labelledby="profile-name"
+      // Per-client colors from the database. If a client has none, the defaults in globals.css apply.
+      style={{
+        "--brand": profile.theme?.brand,
+        "--accent": profile.theme?.accent,
+      }}
+    >
       <div className="card-accent" aria-hidden="true" />
 
       <header className="profile-header">
@@ -157,14 +130,23 @@ export default function ProfileCard() {
           NFC profile
         </div>
 
-        <div className="avatar" aria-label="Zerihun Belete profile portrait">
-          <Image
-            src={zerihunPhoto}
-            alt="Zerihun Belete"
-            fill
-            sizes="118px"
-            priority
-          />
+        <div className="avatar" aria-label={`${profile.name} profile portrait`}>
+          {profile.photo ? (
+            hasLocalPhoto ? (
+              <Image
+                src={profile.photo}
+                alt={profile.name}
+                fill
+                sizes="118px"
+                priority
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.photo} alt={profile.name} />
+            )
+          ) : (
+            <span>{initials}</span>
+          )}
           <div className="online-dot" aria-label="Available" />
         </div>
 
@@ -173,63 +155,68 @@ export default function ProfileCard() {
         <p className="role">
           {profile.role} · {profile.organization}
         </p>
-        <p className="location">
-          <span aria-hidden="true">●</span>
-          {profile.branch}
-        </p>
+        {profile.branch && (
+          <p className="location">
+            <span aria-hidden="true">●</span>
+            {profile.branch}
+          </p>
+        )}
       </header>
 
       <div className="divider" />
 
-      <p className="bio">
-        Leading customer service and banking operations at Abay Bank&apos;s Yeka
-        Abado Branch with a focus on trust, care, and results.
-      </p>
+      {profile.bio && <p className="bio">{profile.bio}</p>}
 
       <div className="actions">
-        <a
-          className="action-button primary"
-          href={`tel:${profile.phone.replace(/\D/g, "")}`}
-        >
-          <Icon name="phone" />
-          <span>
-            <small>Call me</small>
-            {profile.phone}
-          </span>
-        </a>
+        {profile.phone && (
+          <a
+            className="action-button primary"
+            href={`tel:${profile.phone.replace(/\D/g, "")}`}
+          >
+            <Icon name="phone" />
+            <span>
+              <small>Call me</small>
+              {profile.phone}
+            </span>
+          </a>
+        )}
 
-        <a className="action-button" href={`mailto:${profile.email}`}>
-          <Icon name="mail" />
-          <span>
-            <small>Email me</small>
-            {profile.email}
-          </span>
-        </a>
+        {profile.email && (
+          <a className="action-button" href={`mailto:${profile.email}`}>
+            <Icon name="mail" />
+            <span>
+              <small>Email me</small>
+              {profile.email}
+            </span>
+          </a>
+        )}
 
-        <a
-          className="action-button"
-          href={profile.website}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Icon name="globe" />
-          <span>
-            <small>Visit website</small>
-            Abay Bank
-          </span>
-        </a>
+        {profile.website && (
+          <a
+            className="action-button"
+            href={profile.website}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="globe" />
+            <span>
+              <small>Visit website</small>
+              {profile.organization}
+            </span>
+          </a>
+        )}
       </div>
 
-      <button className="save-button" type="button" onClick={handleSave}>
+      <a className="save-button" href={vcardUrl}>
         <Icon name="download" />
-        {saved ? "Contact saved" : "Save contact"}
-      </button>
+        Save contact
+      </a>
 
-      {profile.socials.length > 0 && (
+      {profile.socials?.length > 0 && (
         <nav className="socials" aria-label="Social links">
           {profile.socials.map((social) => (
             <a
-              key={social.type}
+              key={social.url}
               className="social-link"
               href={social.url}
               target="_blank"
